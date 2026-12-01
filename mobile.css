@@ -1,0 +1,79 @@
+/* ==========================================================================
+   Plataforma UGLM · capa móvil (versión web / app instalable)
+   Se carga DESPUÉS de los estilos originales: no cambia nada en pantallas
+   de escritorio (> 760 px); en celulares (360–430 px) y tablets ajusta
+   tipografía, zonas táctiles, márgenes, formularios y tablas anchas.
+   ========================================================================== */
+#uglmCarga { position: fixed; top: 0; left: 0; right: 0; height: 3px; z-index: 5000; pointer-events: none; opacity: 0; transition: opacity .2s;
+  background: linear-gradient(90deg, transparent 0, #7DD3FC 30%, #7A1F3D 50%, #7DD3FC 70%, transparent 100%); background-size: 200% 100%; }
+#uglmCarga.on { opacity: 1; animation: uglmCarga 1.1s linear infinite; }
+@keyframes uglmCarga { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+img, canvas, video, iframe { max-width: 100%; }
+*, *::before, *::after { box-sizing: border-box; }
+
+/* -------- tablet -------- */
+@media (max-width: 1024px) {
+  .content-area { padding: 1rem 1rem calc(1rem + env(safe-area-inset-bottom)); }
+}
+
+/* -------- celular -------- */
+@media (max-width: 760px) {
+  html, body { overflow-x: hidden; }
+  body { font-size: 15px; line-height: 1.45; padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); }
+  .app-layout { height: 100dvh; }
+  .content-area { padding: .75rem .75rem calc(1.25rem + env(safe-area-inset-bottom)) !important; overflow-x: hidden; }
+
+  /* barra superior: ícono por grupo, desplazable con el dedo, respetando la muesca del iPhone */
+  .tbar { height: calc(56px + env(safe-area-inset-top)) !important; padding-top: env(safe-area-inset-top) !important; gap: 6px !important; }
+  .tb-menu { overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; flex: 1 1 0 !important; min-width: 0 !important; }
+  .tb-logo .m { width: 32px; height: 32px; } .tb-user { flex-shrink: 0; }
+  .tb-menu::-webkit-scrollbar { display: none; }
+  .tb-mi { min-width: 44px; padding: 0 10px !important; }
+  .tb-ic { width: 40px !important; height: 40px !important; }
+  .tb-mega { top: calc(56px + env(safe-area-inset-top)) !important; left: 8px !important; right: 8px !important; width: auto !important; max-height: 75dvh; overflow: auto; }
+  .tb-mm { padding: 12px !important; min-height: 48px; }
+  #tbManuales, #tbPlantillas { display: none !important; }
+
+  /* títulos proporcionados */
+  .content-area h1 { font-size: clamp(1.2rem, 5vw, 1.6rem) !important; line-height: 1.25; }
+  .content-area h2 { font-size: clamp(1.1rem, 4.5vw, 1.5rem) !important; line-height: 1.25; }
+  .content-area h3 { font-size: clamp(1rem, 4vw, 1.25rem) !important; line-height: 1.3; }
+  .content-area h4 { font-size: clamp(.95rem, 3.8vw, 1.1rem) !important; }
+
+  /* campos de 16 px: el iPhone no hace zoom al tocarlos */
+  input:not([type=checkbox]):not([type=radio]), select, textarea { font-size: 16px !important; max-width: 100%; }
+  input[type=checkbox], input[type=radio] { width: 20px; height: 20px; }
+
+  /* zonas táctiles de 44 px (fuera de las tablas, donde se conserva el tamaño compacto) */
+  .btn, button:not(td button):not(th button):not(.tb-mi):not(.swal2-close) { min-height: 44px; }
+  .btn + .btn, button + button { margin-left: 4px; }
+
+  /* formularios en una sola columna */
+  .content-area [style*="grid-template-columns"], .vt-grid, .pen-md .map { grid-template-columns: 1fr !important; }
+  .content-area .row > [class*="col-"] { flex: 0 0 100%; max-width: 100%; }
+
+  /* nada más ancho que la pantalla: los bloques se acomodan y las filas de botones/filtros bajan de línea */
+  .content-area div:not(td div):not(th div), .content-area label, .content-area form, .content-area header, .content-area nav, .content-area section, .content-area p {
+    max-width: 100%; min-width: 0; }
+  .content-area div:not(td div):not(th div), .content-area header, .content-area nav, .content-area form { flex-wrap: wrap; }
+  .content-area input[type=search], .content-area input[type=text] { max-width: 100%; }
+  #asistenciaRoot .kpi-row { flex-wrap: wrap; } #asistenciaRoot .kpi-row .kpi-card { min-width: 30%; }
+
+  /* tablas anchas: desplazamiento horizontal propio (la página no se mueve hacia el lado) */
+  .m-1col { grid-template-columns: 1fr !important; }
+  table.m-scroll { display: block; max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .table-responsive, [style*="overflow-x"] { -webkit-overflow-scrolling: touch; }
+
+  /* ventanas y avisos a lo ancho del celular */
+  .modal-dialog { margin: .5rem; max-width: calc(100vw - 1rem); }
+  .swal2-popup { width: calc(100vw - 24px) !important; max-width: 30em; font-size: 15px !important; }
+  .vt-ov, .pen-ov, .gim-ov { padding: calc(8px + env(safe-area-inset-top)) 8px 8px !important; }
+  .vt-md, .pen-md { border-radius: 12px; }
+  #retAlertas { right: 8px !important; left: 8px; width: auto !important; bottom: calc(8px + env(safe-area-inset-bottom)) !important; }
+  #gimAvisos { right: 8px !important; left: 8px; width: auto !important; }
+
+  /* inicio de sesión */
+  #loginView, .login-wrap { padding: calc(16px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom)) !important; }
+  .login-card, .login-box { width: 100% !important; max-width: 420px; }
+}
