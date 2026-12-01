@@ -58,7 +58,48 @@ img, canvas, video, iframe { max-width: 100%; }
     max-width: 100%; min-width: 0; }
   .content-area div:not(td div):not(th div), .content-area header, .content-area nav, .content-area form { flex-wrap: wrap; }
   .content-area input[type=search], .content-area input[type=text] { max-width: 100%; }
-  #asistenciaRoot .kpi-row { flex-wrap: wrap; } #asistenciaRoot .kpi-row .kpi-card { min-width: 30%; }
+
+  /* ---- Control de Asistencia (módulo 2): versión compacta para celular ---- */
+  #asistenciaRoot .header-bar { padding: 10px 12px !important; gap: 8px !important; }
+  #asistenciaRoot .header-bar .title-zone h2 { font-size: 16px !important; margin: 0; }
+  #asistenciaRoot .header-bar .title-zone p { font-size: 12px; margin: 0; }
+  #asistenciaRoot .actions-zone { display: grid !important; grid-template-columns: 1fr 1fr; gap: 6px !important; width: 100%; }
+  #asistenciaRoot .actions-zone .filter-selector { grid-column: span 2; display: flex; align-items: center; gap: 6px; padding: 4px 8px !important; font-size: 12px; min-height: 40px; }
+  #asistenciaRoot .actions-zone .filter-selector select, #asistenciaRoot .actions-zone .filter-selector input { flex: 1 1 auto; width: auto !important; min-width: 0; height: 32px; font-size: 14px !important; padding: 2px 6px !important; }
+  #asistenciaRoot .as-btn { margin: 0 !important; min-height: 40px !important; padding: 6px 8px !important; font-size: 13px !important; justify-content: center; display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+  #asistenciaRoot .kpi-row { display: grid !important; grid-template-columns: repeat(4, 1fr); gap: 5px !important; }
+  #asistenciaRoot .kpi-row .kpi-card { min-width: 0 !important; padding: 6px 7px !important; }
+  #asistenciaRoot .kpi-card > i { display: none; }
+  #asistenciaRoot .kpi-card span { font-size: 9px !important; }
+  #asistenciaRoot .kpi-card h3 { font-size: 18px !important; }
+  #asistenciaRoot .funcionario-card { padding: 10px !important; gap: 8px !important; }
+  #asistenciaRoot .profile-info h3 { font-size: 16px !important; }
+  #asistenciaRoot .profile-info p { font-size: 13px; margin: 2px 0; }
+  #asistenciaRoot .search-rut-input, #asistenciaRoot .select-rut { height: 42px; padding: 6px 10px !important; }
+  #asistenciaRoot .cargos-table { font-size: 12px; }
+  #asistenciaRoot .cargos-table th, #asistenciaRoot .cargos-table td { padding: 4px 6px !important; }
+  #asistenciaRoot .funcionario-card h4, #asistenciaRoot .asis-prog-head { font-size: 13px !important; }
+  #asistenciaRoot .asis-progs { grid-template-columns: 1fr !important; }
+  #asistenciaRoot .leyenda-l15, #asistenciaRoot .asis-hon, #asistenciaRoot .asis-pre, #asistenciaRoot .asis-gim { font-size: 12px !important; padding: 6px 9px !important; }
+  /* matriz del mes: letra compacta, fecha y día fijos a la izquierda al deslizar hacia el lado */
+  #asistenciaRoot .table-container { overflow-x: auto; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; }
+  #asistenciaRoot .attendance-table { display: table !important; width: 1110px !important; max-width: none !important; font-size: 11px !important; }
+  #asistenciaRoot .attendance-table th { font-size: 9px !important; height: 34px; padding: 4px 2px !important; }
+  #asistenciaRoot .attendance-table td { padding: 2px !important; height: 30px; }
+  #asistenciaRoot .attendance-table th:nth-child(n+8):nth-child(-n+13) { width: 56px !important; }
+  #asistenciaRoot .attendance-table thead th:nth-child(2) { width: 68px !important; }
+  #asistenciaRoot .attendance-table thead th:nth-child(4) { width: 112px !important; }
+  #asistenciaRoot .attendance-table select, #asistenciaRoot .attendance-table input:not([type=checkbox]):not([type=radio]) {
+    font-size: 12px !important; height: 26px; min-height: 0; padding: 1px 2px !important; }
+  #asistenciaRoot .attendance-table button { min-height: 0 !important; margin: 0 !important; }
+  #asistenciaRoot .attendance-table .cell-date, #asistenciaRoot .attendance-table thead th:nth-child(2) { position: sticky; left: 0; z-index: 2; font-size: 10.5px; white-space: normal; line-height: 1.15; }
+  #asistenciaRoot .attendance-table .cell-day, #asistenciaRoot .attendance-table thead th:nth-child(3) { position: sticky; left: 68px; z-index: 2; box-shadow: 2px 0 3px rgba(15,29,38,.12); }
+  #asistenciaRoot .attendance-table thead th:nth-child(2), #asistenciaRoot .attendance-table thead th:nth-child(3) { z-index: 3; }
+  #asistenciaRoot .attendance-table td.cell-date { background-color: #F8FAFC !important; }
+  #asistenciaRoot .attendance-table td.cell-day { background-color: #EDF2F7 !important; }
+  #asistenciaRoot .attendance-table tr.weekend-row td.cell-date, #asistenciaRoot .attendance-table tr.weekend-row td.cell-day,
+  #asistenciaRoot .attendance-table tr.feriado-row td.cell-date, #asistenciaRoot .attendance-table tr.feriado-row td.cell-day { background-color: #CBD5E1 !important; }
+  #asistenciaRoot .attendance-table tr.fila-l15 td.cell-date, #asistenciaRoot .attendance-table tr.fila-l15 td.cell-day { background-color: #EDE9FE !important; }
 
   /* tablas anchas: desplazamiento horizontal propio (la página no se mueve hacia el lado) */
   .m-1col { grid-template-columns: 1fr !important; }
