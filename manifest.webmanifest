@@ -1,5 +1,5 @@
 {
-  "name": "Plataforma UGLM · Unidad de Gestión Ley Médica",
+  "name": "Plataforma UGLM",
   "short_name": "UGLM",
   "description": "Plataforma de la Unidad de Gestión Ley Médica · Hospital San Juan de Dios de Curicó",
   "lang": "es-CL",
@@ -8,8 +8,8 @@
   "scope": "./",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#0F1D26",
-  "theme_color": "#005E83",
+  "background_color": "#0B1F3A",
+  "theme_color": "#0B1F3A",
   "icons": [
     {
       "src": "icons/icon-192.png",
