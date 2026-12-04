@@ -13,7 +13,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="UGLM">
   <!-- versión web: dirección de la API de Apps Script -->
-  <script src="config.js?v=202612011546"></script>
+  <script src="config.js?v=202612041246"></script>
   <title>Unidad de Gestión Ley Médica</title>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
   <!-- Librerías compartidas por todos los módulos (se cargan una sola vez aquí) -->
@@ -304,15 +304,17 @@
       .tb-mega { grid-template-columns: 1fr; left: 12px !important; }
     }
   </style>
-  <link rel="stylesheet" href="mobile.css?v=202612011546">
-  <script src="mobile.js?v=202612011546"></script>
-  <script src="instalar.js?v=202612011546"></script>
+  <link rel="stylesheet" href="mobile.css?v=202612041246">
+  <script src="mobile.js?v=202612041246"></script>
+  <script src="instalar.js?v=202612041246"></script>
 </head>
 <body>
+  <!-- Proyecto en que corre este código: «uglm» (Unidad Gestión Ley Médica) o «portal» (Portal de Unidades) -->
+  <script>window.UGLM_MODO = {"modo":"uglm","urlPortal":"https://script.google.com/a/macros/app.hospitalcurico.cl/s/AKfycbwq3SmwQoai_3t-rc0UWfcL_zk9cDKC1X7xJ2TLgXQvvKphO6JapCwKwMSHCA1fSNGWLg/exec"};</script>
 
   <!-- 1. LOGIN -->
   <div id="loginView" class="login-container">
-    <div class="login-card">
+    <div class="login-card" id="cardUglm">
       <div class="login-header">
         <h2>Gestión Ley Médica</h2>
         <p>Acceso al Sistema Clínico Institucional</p>
@@ -335,10 +337,19 @@
       <div id="loginAviso" class="aviso hidden"></div>
     </div>
 
-    <div class="login-card">
+    <div class="login-card hidden" id="cardPortalLink">
       <div class="login-header">
         <h2>Departamento CR · Servicio · Unidad</h2>
         <p>Programación mensual de turnos</p>
+      </div>
+      <p style="font-size:14px;color:#475569;line-height:1.5;margin:6px 0 18px">La programación de turnos de cada Departamento, CR, Servicio o Unidad se ingresa ahora en <b>Control y Planificación Médica</b>, con la misma clave de siempre.</p>
+      <a id="lnkPortal" class="btn-login" style="display:flex;align-items:center;justify-content:center;text-decoration:none" target="_top" href="#">Ir a Control y Planificación Médica ↗</a>
+    </div>
+
+    <div class="login-card" id="cardUnidad">
+      <div class="login-header">
+        <h2>Departamento CR · Servicio · Unidad</h2>
+        <p id="unidadSub">Programación mensual de turnos</p>
       </div>
       <form id="loginUnidadForm" onsubmit="App.loginUnidad(event)">
         <div class="campo" style="position:relative">
@@ -442,6 +453,10 @@
   .pg-rs .sem span.on { background:#EDE9FE; color:#5B21B6; font-weight:700; }
   .pg-rs .op { display:flex; gap:8px; } .pg-rs .op label { flex:1; margin:0; text-transform:none; letter-spacing:0; font-weight:500; font-size:12.5px; color:#1E293B; border:1px solid #CBD5E1; border-radius:8px; padding:8px 10px; cursor:pointer; display:flex; gap:6px; align-items:center; }
   .pg-rs .op label:has(input:checked) { border-color:#7C3AED; background:#F5F3FF; font-weight:700; } .pg-rs .op label.off { opacity:.45; cursor:not-allowed; }
+  .pg-maestro { display:flex; align-items:center; gap:10px; flex-wrap:wrap; background:#FDF2F8; border:1px solid #F9A8D4; border-left:5px solid #7A1F3D; border-radius:10px; padding:9px 14px; margin-bottom:12px; }
+  .pg-maestro b { color:#7A1F3D; font-size:13px; } .pg-maestro small { color:#6B7280; font-size:11.5px; flex-basis:100%; }
+  .pg-maestro select { min-width:280px; max-width:100%; padding:7px 9px; border:1px solid #F9A8D4; border-radius:8px; font:inherit; font-size:13px; background:#fff; }
+  .pg-maestro .nav { border:1px solid #F9A8D4; background:#fff; border-radius:6px; width:32px; height:32px; cursor:pointer; color:#7A1F3D; font-weight:800; }
   .pg-rs p { font-size:12.5px; color:#64748B; text-align:left; margin:0 0 4px; }
 </style>
 
@@ -452,6 +467,13 @@
       <button class="x" onclick="Portal.cambiarClave()">🔑 Cambiar clave</button><button class="x" onclick="App.logout()">Salir</button></div>
   </div>
   <div class="pg-wrap">
+    <div class="pg-maestro hidden" id="pgMaestro">
+      <b>👑 Perfil maestro UGLM · ver como</b>
+      <button class="nav" type="button" onclick="Portal.comoMover(-1)" title="Unidad anterior">◀</button>
+      <select id="pgComo" onchange="Portal.como(this.value)"><option value="">Cargando unidades…</option></select>
+      <button class="nav" type="button" onclick="Portal.comoMover(1)" title="Unidad siguiente">▶</button>
+      <small>Ve y usa el portal exactamente como la unidad elegida. Si guarda o envía una programación, queda registrado «editado por UGLM · perfil maestro».</small>
+    </div>
     <div class="pg-bar">
       <div class="pg-mes"><button onclick="Portal.mover(-1)" title="Mes anterior">◀</button><div><small>MES A PROGRAMAR</small><b id="pgMes"></b></div><button onclick="Portal.mover(1)" title="Mes siguiente">▶</button></div>
       <span class="pg-est" id="pgEstado"></span>
@@ -780,7 +802,11 @@
     const $ = function (id) { return document.getElementById(id); };
     const esc = function (v) { return UGLM.esc(v); };
     const MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
-    const st = { u: null, mes: '', d: null, filas: [], editando: false, sucio: false, precargada: false };
+    const st = { u: null, mes: '', d: null, filas: [], editando: false, sucio: false, precargada: false, como: '', unidades: [] };
+    /** Argumentos de cada acción: el usuario maestro indica la unidad que está viendo. */
+    function A(args) { return st.u && st.u.maestro ? Object.assign({ comoUnidad: st.como }, args) : args; }
+    function leerLS(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }
+    function guardarLS(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* sin almacenamiento */ } }
 
     function nombreMes(m) { return MESES[+m.slice(5, 7) - 1] + ' ' + m.slice(0, 4); }
     function dv(c) { let s = 0, m = 2; for (let i = c.length - 1; i >= 0; i--) { s += +c[i] * m; m = m === 7 ? 2 : m + 1; } const r = 11 - (s % 11); return r === 11 ? '0' : r === 10 ? 'K' : String(r); }
@@ -793,13 +819,48 @@
       const sig = new Date(hoy.getFullYear(), hoy.getMonth() + 1, 1);
       st.mes = sig.getFullYear() + '-' + ('0' + (sig.getMonth() + 1)).slice(-2);
       $('pgNombre').textContent = usuario.nombre;
-      cargar();
+      $('pgMaestro').classList.toggle('hidden', !usuario.maestro);
+      if (usuario.maestro) iniciarMaestro(); else cargar();
       if (debeCambiar) setTimeout(function () { cambiarClave(true); }, 300);
     }
+    /* ------------ perfil maestro (UGLM): elegir la unidad que se ve ------------ */
+    function iniciarMaestro() {
+      $('pgRuta').textContent = 'Control y Planificación Médica'; $('pgNombre').textContent = 'UGLM · Perfil maestro'; $('pgTipo').textContent = 'MAESTRO'; $('pgJefe').textContent = '';
+      $('pgMes').textContent = nombreMes(st.mes);
+      $('pgPanel').innerHTML = '<div class="pg-vacio">Elija arriba la unidad que quiere ver.</div>';
+      UGLM.api('ext.nodos').then(function (nodos) {
+        const lista = (nodos || []).filter(function (n) { return n.tipo !== 'maestro'; });
+        const hijos = function (c) { return lista.filter(function (n) { return n.padre === c; }); };
+        const orden = [];
+        const rec = function (n, nivel) { orden.push({ n: n, nivel: nivel }); hijos(n.codigo).forEach(function (x) { rec(x, nivel + 1); }); };
+        lista.filter(function (n) { return !n.padre || !lista.some(function (x) { return x.codigo === n.padre; }); }).forEach(function (n) { rec(n, 0); });
+        st.unidades = orden.map(function (o) { return o.n.codigo; });
+        $('pgComo').innerHTML = '<option value="">— Elija una unidad (' + orden.length + ') —</option>' + orden.map(function (o) {
+          return '<option value="' + esc(o.n.codigo) + '">' + new Array(o.nivel + 1).join('\u00a0\u00a0\u00a0') + esc(o.n.nombre) + ' · ' + esc(o.n.codigo) + '</option>';
+        }).join('');
+        const ult = leerLS('uglm_pg_como');
+        if (ult && st.unidades.indexOf(ult) >= 0) como(ult);
+      }).catch(UGLM.error);
+    }
+    function como(codigo) {
+      const seguir = function () {
+        st.como = codigo; $('pgComo').value = codigo; guardarLS('uglm_pg_como', codigo);
+        if (codigo) cargar(); else $('pgPanel').innerHTML = '<div class="pg-vacio">Elija arriba la unidad que quiere ver.</div>';
+      };
+      if (!st.sucio) return seguir();
+      UGLM.confirmar('Hay cambios sin guardar en esta unidad. ¿Descartarlos y cambiar de unidad?').then(function (ok) { if (ok) seguir(); else $('pgComo').value = st.como; });
+    }
+    function comoMover(n) {
+      if (!st.unidades.length) return;
+      const i = st.unidades.indexOf(st.como);
+      como(st.unidades[Math.max(0, Math.min(st.unidades.length - 1, (i < 0 ? (n > 0 ? -1 : st.unidades.length) : i) + n))]);
+    }
+
     function cargar() {
+      if (st.u && st.u.maestro && !st.como) { $('pgMes').textContent = nombreMes(st.mes); return Promise.resolve(); }
       $('pgMes').textContent = nombreMes(st.mes);
       $('pgPanel').innerHTML = '<div class="pg-vacio">Cargando ' + esc(nombreMes(st.mes)) + '…</div>';
-      return UGLM.api('ext.portal', { mes: st.mes }).then(aplicar).catch(UGLM.error);
+      return UGLM.api('ext.portal', A({ mes: st.mes })).then(aplicar).catch(UGLM.error);
     }
     function aplicar(d) {
       st.d = d; st.sucio = false;
@@ -957,10 +1018,11 @@
       if (!st.editando) return;
       const enviar = function () {
         UGLM.cargando(programado ? 'Enviando programación…' : 'Guardando…');
-        UGLM.api('ext.guardar', { mes: st.mes, filas: st.filas, programado: !!programado })
+        UGLM.api('ext.guardar', A({ mes: st.mes, filas: st.filas, programado: !!programado }))
           .then(function (d) { UGLM.cerrarCargando(); aplicar(d); })
           .catch(function (err) { UGLM.cerrarCargando(); UGLM.error(err); });
       };
+      if (st.u && st.u.maestro) return UGLM.confirmar('Está ' + (programado ? 'enviando' : 'guardando') + ' la programación de ' + st.d.unidad.nombre + ' con el perfil maestro UGLM. Es la programación real de esa unidad y quedará registrado «editado por UGLM · perfil maestro». ¿Continuar?').then(function (ok) { if (ok) enviar(); });
       if (!programado) return enviar();
       const sinTurnos = st.filas.filter(function (f) { return f.linea === 1 && !st.filas.some(function (x) { return x.rut === f.rut && (x.dias || []).some(function (c) { return c; }); }); }).length;
       UGLM.confirmar('¿Enviar la programación de ' + nombreMes(st.mes) + '?' + (sinTurnos ? ' Hay ' + sinTurnos + ' funcionario(s) sin ningún turno.' : '') + ' Podrá modificarla después con «Editar».').then(function (ok) { if (ok) enviar(); });
@@ -974,7 +1036,7 @@
     }
     function copiarAnterior() {
       if (!st.editando) return UGLM.aviso('Presione «✎ Editar» para modificar la programación guardada.');
-      UGLM.api('ext.mesAnterior', { mes: st.mes }).then(function (r) {
+      UGLM.api('ext.mesAnterior', A({ mes: st.mes })).then(function (r) {
         return UGLM.confirmar('Se reemplazará la tabla por la programación de ' + nombreMes(r.mes) + ' (' + r.filas.length + ' líneas), con los mismos turnos por número de día. ¿Continuar?').then(function (ok) {
           if (!ok) return;
           st.filas = ordenar(r.filas.map(function (f) { return Object.assign({}, f, { dias: f.dias.slice(0, st.d.dias) }); }));
@@ -988,14 +1050,14 @@
     function crearSigla() {
       const sigla = $('pgSigla').value.trim().toUpperCase(), desc = $('pgDesc').value.trim();
       if (!sigla || !desc) return UGLM.aviso('Las iniciales (máximo 3) y la descripción son obligatorias.');
-      UGLM.api('ext.crearNomenclatura', { sigla: sigla, descripcion: desc }).then(function (r) {
+      UGLM.api('ext.crearNomenclatura', A({ sigla: sigla, descripcion: desc })).then(function (r) {
         st.d.nomenclatura = r.nomenclatura; render(); UGLM.toast(r.mensaje);
       }).catch(UGLM.error);
     }
     function borrarSigla(sigla) {
       if (st.filas.some(function (f) { return (f.dias || []).indexOf(sigla) >= 0; })) return UGLM.aviso('La sigla ' + sigla + ' está usada en la tabla; quítela primero de los días.');
       UGLM.confirmar('¿Eliminar la nomenclatura ' + sigla + '?').then(function (ok) {
-        if (ok) UGLM.api('ext.eliminarNomenclatura', { sigla: sigla }).then(function (r) { st.d.nomenclatura = r.nomenclatura; render(); UGLM.toast(r.mensaje); }).catch(UGLM.error);
+        if (ok) UGLM.api('ext.eliminarNomenclatura', A({ sigla: sigla })).then(function (r) { st.d.nomenclatura = r.nomenclatura; render(); UGLM.toast(r.mensaje); }).catch(UGLM.error);
       });
     }
 
@@ -1028,7 +1090,7 @@
         celdas[k].title = n + ' noche(s) · ' + t + ' turno(s)';
       }
     }
-    return { exportarPdf: exportarPdf, iniciar: iniciar, mover: mover, celda: celda, abrir: abrir, linea: linea, quitar: quitar, aRut: aRut, aNombre: aNombre, agregar: agregar, irAgregar: irAgregar,
+    return { como: como, comoMover: comoMover, exportarPdf: exportarPdf, iniciar: iniciar, mover: mover, celda: celda, abrir: abrir, linea: linea, quitar: quitar, aRut: aRut, aNombre: aNombre, agregar: agregar, irAgregar: irAgregar,
       editar: editar, guardar: guardar, obs: obs, repetir: repetir, copiarAnterior: copiarAnterior, crearSigla: crearSigla, borrarSigla: borrarSigla, cambiarClave: cambiarClave,
       haySinGuardar: function () { return st.sucio; } };
   })();
@@ -9609,7 +9671,8 @@
           '<button class="btn" type="button" onclick="Honorarios.ctAbrirMes()">＋ Abrir mes</button><span style="flex:1"></span>' +
           '<button class="btn" type="button" onclick="document.getElementById(\'honCtArchivo\').click()">⬆ Cargar Excel BASE</button>' +
           '<button class="btn" type="button" onclick="Honorarios.ctExportar()">⬇ Exportar ' + (tab === 'cto' ? 'CTO' : 'BASE') + ' (Excel)</button>' +
-          '<button class="btn" type="button" style="border-color:#059669;color:#047857;font-weight:800" onclick="Honorarios.ctInformeConformidad()" title="Turnos incluidos: resumen por unidad, por médico y detalle de cada turno, con firmas">✅ Informe de conformidad</button>' +
+          '<button class="btn" type="button" style="border-color:#059669;color:#047857;font-weight:800" onclick="Honorarios.ctInformeConformidad()" title="Turnos incluidos: resumen por unidad, por médico y detalle de cada turno (solo horas)">✅ Informe de conformidad</button>' +
+          '<button class="btn" type="button" style="border-color:#059669;color:#047857;font-weight:800" onclick="Honorarios.ctInformeConformidad(true)" title="El mismo informe de conformidad, con valor hora, valor de cada turno y valor por médico y por unidad (CTO)">💲 Informe de conformidad con valores</button>' +
           '<button class="btn" type="button" style="border-color:#0B1F3A;color:#0B1F3A;font-weight:800" onclick="Honorarios.ctInformeObs()">📄 Informe turnos con OBS</button>' +
           '<button class="btn pri" type="button" onclick="Honorarios.ctNuevo()">＋ Agregar turno</button></div>' +
         '<div class="g-kpis">' +
@@ -10090,7 +10153,8 @@
     }
 
     /* Informe de conformidad: turnos incluidos, resumen por unidad, resumen por médico y detalle de cada turno */
-    function ctInformeConformidad() {
+    function ctInformeConformidad(conValores) {
+      const V = conValores === true;
       const d = st.ct;
       const turnos = d.filas.filter(function (f) { return f.estado === 'Incluido' && ctPasaEsp(f); });
       if (!turnos.length) return UGLM.aviso('No hay turnos incluidos en ' + d.mesTexto + (st.ctEsp ? ' con el filtro aplicado' : '') + '. Valide los turnos con la hora registrada ULM antes de emitir la conformidad.');
@@ -10107,7 +10171,7 @@
         const enc = function () {
           doc.setFillColor.apply(doc, NAVY); doc.rect(0, 0, W, 22, 'F'); doc.setFillColor.apply(doc, VERDE); doc.rect(0, 22, W, 1.1, 'F');
           doc.setTextColor(255, 255, 255); doc.setFont('helvetica', 'bold'); doc.setFontSize(12.5);
-          doc.text(L('INFORME DE CONFORMIDAD · TURNOS INCLUIDOS · CIERRE DE BRECHA CUBIERTA DE TURNOS'), 12, 10);
+          doc.text(L('INFORME DE CONFORMIDAD' + (V ? ' CON VALORES' : '') + ' · TURNOS INCLUIDOS · CIERRE DE BRECHA CUBIERTA DE TURNOS'), 12, 10);
           doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5);
           doc.text(L('Hospital San Juan de Dios de Curicó · Unidad Gestión Ley Médica · Honorarios Sub21 · ' + d.mesTexto + (filtro ? ' · ' + filtro : '')), 12, 16.5);
           doc.text(L('Emitido: ' + fecha), W - 12, 10, { align: 'right' });
@@ -10128,14 +10192,24 @@
         });
         const listaM = Object.keys(medicos).map(function (k) { return medicos[k]; }).sort(function (a, b) { return a.nombre.localeCompare(b.nombre, 'es'); });
         const listaU = Object.keys(unidades).map(function (k) { const u = unidades[k]; u.med = Object.keys(u.ruts).length; return u; });
+        // --- valores: los del CTO (lo que se paga; los minutos de varios turnos completan horas)
+        const ctos = d.cto.filter(ctPasaEsp);
+        ctos.forEach(function (c) {
+          if (medicos[c.run]) medicos[c.run].total += c.total || 0;
+          const u = unidades[areaDe(c)]; if (u) u.total += c.total || 0;
+        });
+        const totVal = sumar(ctos.filter(function (c) { return medicos[c.run]; }).map(function (c) { return c.total || 0; }));
+        const pctV = function (v) { return totVal ? (v / totVal * 100).toFixed(1).replace('.', ',') + '%' : '-'; };
         // --- declaración
         doc.setTextColor.apply(doc, TXT); doc.setFont('helvetica', 'normal'); doc.setFontSize(9.2);
         const decl = 'La Unidad de Gestión Ley Médica deja constancia de la conformidad de los turnos de cubierta realizados por los profesionales a honorarios en ' + d.mesTexto +
-          ', validados con la hora registrada por la ULM e incluidos en el pago del cierre de brecha. El detalle se presenta por unidad, por médico y turno a turno.';
+          ', validados con la hora registrada por la ULM e incluidos en el pago del cierre de brecha. El detalle se presenta por unidad, por médico y turno a turno' +
+          (V ? ', con el valor hora de cada turno y el valor del contrato (CTO) por médico y por unidad.' : '.');
         doc.text(doc.splitTextToSize(L(decl), W - 24), 12, 31);
         const k = [['TURNOS INCLUIDOS', String(turnos.length), NAVY], ['MÉDICOS', String(listaM.length), NAVY], ['UNIDADES', String(listaU.length), NAVY],
           ['TOTAL HORAS REGISTRADAS ULM', hmh(totMin), VERDE]];
-        const kw = (W - 24 - 3 * 3) / 4;
+        if (V) k.push(['VALOR TOTAL (CTO)', peso(totVal), VINO]);
+        const kw = (W - 24 - 3 * (k.length - 1)) / k.length;
         k.forEach(function (x, i) {
           const xx = 12 + i * (kw + 3);
           doc.setDrawColor.apply(doc, LINEA); doc.setFillColor(248, 250, 252); doc.roundedRect(xx, 40, kw, 15, 1.5, 1.5, 'FD');
@@ -10149,14 +10223,14 @@
           footStyles: { fillColor: [209, 250, 229], textColor: NAVY, fontStyle: 'bold' }, showFoot: 'lastPage',
           didDrawPage: function () { if (doc.internal.getCurrentPageInfo().pageNumber > 1) enc(); } };
         // --- 1. resumen por unidad
-        titulo('1. Resumen por unidad · cantidad de horas', 63);
+        titulo('1. Resumen por unidad · ' + (V ? 'horas y valores' : 'cantidad de horas'), 63);
         doc.autoTable(Object.assign({}, estilo, {
           startY: 66,
-          head: [['Cód. · unidad', 'Médicos', 'Turnos', 'Total horas registradas']],
-          body: listaU.slice().sort(function (a, b) { return b.min - a.min; }).map(function (u) { return [L(u.k), u.med, u.turnos, hmh(u.min)]; }),
-          foot: [['TOTAL ' + listaU.length + ' unidad(es)', listaM.length, turnos.length, hmh(totMin)]],
-          columnStyles: { 0: { cellWidth: 140 }, 1: { halign: 'center' }, 2: { halign: 'center' }, 3: { halign: 'center', fontStyle: 'bold' } },
-          didParseCell: function (h) { if (h.section === 'foot' && h.column.index >= 1) h.cell.styles.halign = 'center'; }
+          head: [['Cód. · unidad', 'Médicos', 'Turnos', 'Total horas registradas'].concat(V ? ['Valor (CTO)', '% del valor'] : [])],
+          body: listaU.slice().sort(function (a, b) { return V ? b.total - a.total : b.min - a.min; }).map(function (u) { return [L(u.k), u.med, u.turnos, hmh(u.min)].concat(V ? [peso(u.total), pctV(u.total)] : []); }),
+          foot: [['TOTAL ' + listaU.length + ' unidad(es)', listaM.length, turnos.length, hmh(totMin)].concat(V ? [peso(totVal), '100%'] : [])],
+          columnStyles: { 0: { cellWidth: V ? 110 : 140 }, 1: { halign: 'center' }, 2: { halign: 'center' }, 3: { halign: 'center', fontStyle: 'bold' }, 4: { halign: 'right', fontStyle: 'bold' }, 5: { halign: 'center' } },
+          didParseCell: function (h) { if (h.section === 'foot' && h.column.index >= 1) h.cell.styles.halign = h.column.index === 4 ? 'right' : 'center'; }
         }));
         // --- 2. resumen por médico
         let y = doc.lastAutoTable.finalY + 9;
@@ -10164,11 +10238,12 @@
         titulo('2. Resumen por médico', y);
         doc.autoTable(Object.assign({}, estilo, {
           startY: y + 3,
-          head: [['N°', 'RUN', 'Nombre completo', 'Tipo · especialidad', 'Unidad(es)', 'Turnos', 'Total horas registradas']],
-          body: listaM.map(function (m, i) { return [i + 1, L(m.rut), L(m.nombre), L((m.tipo ? m.tipo + ' · ' : '') + (m.esp || '')), L(Object.keys(m.areas).join(' / ')), m.turnos.length, hmh(m.min)]; }),
-          foot: [['', '', 'TOTAL ' + listaM.length + ' médico(s)', '', '', turnos.length, hmh(totMin)]],
-          columnStyles: { 0: { cellWidth: 9, halign: 'center' }, 1: { cellWidth: 24 }, 2: { cellWidth: 70 }, 3: { cellWidth: 52 }, 4: { cellWidth: 66 }, 5: { cellWidth: 16, halign: 'center' }, 6: { halign: 'center', fontStyle: 'bold' } },
-          didParseCell: function (h) { if (h.section === 'foot') h.cell.styles.halign = h.column.index >= 5 ? 'center' : 'left'; }
+          head: [['N°', 'RUN', 'Nombre completo', 'Tipo · especialidad', 'Unidad(es)', 'Turnos', 'Total horas registradas'].concat(V ? ['Valor (CTO)'] : [])],
+          body: listaM.map(function (m, i) { return [i + 1, L(m.rut), L(m.nombre), L((m.tipo ? m.tipo + ' · ' : '') + (m.esp || '')), L(Object.keys(m.areas).join(' / ')), m.turnos.length, hmh(m.min)].concat(V ? [peso(m.total)] : []); }),
+          foot: [['', '', 'TOTAL ' + listaM.length + ' médico(s)', '', '', turnos.length, hmh(totMin)].concat(V ? [peso(totVal)] : [])],
+          columnStyles: V ? { 0: { cellWidth: 9, halign: 'center' }, 1: { cellWidth: 22 }, 2: { cellWidth: 64 }, 3: { cellWidth: 46 }, 4: { cellWidth: 58 }, 5: { cellWidth: 14, halign: 'center' }, 6: { cellWidth: 28, halign: 'center', fontStyle: 'bold' }, 7: { halign: 'right', fontStyle: 'bold' } }
+            : { 0: { cellWidth: 9, halign: 'center' }, 1: { cellWidth: 24 }, 2: { cellWidth: 70 }, 3: { cellWidth: 52 }, 4: { cellWidth: 66 }, 5: { cellWidth: 16, halign: 'center' }, 6: { halign: 'center', fontStyle: 'bold' } },
+          didParseCell: function (h) { if (h.section === 'foot') h.cell.styles.halign = h.column.index === 7 ? 'right' : h.column.index >= 5 ? 'center' : 'left'; }
         }));
         // --- 3. detalle de cada turno, agrupado por médico
         y = doc.lastAutoTable.finalY + 9;
@@ -10177,18 +10252,22 @@
         const cuerpo = [];
         listaM.forEach(function (m) {
           cuerpo.push({ g: 1, v: [{ content: L(m.nombre + '  ·  RUN ' + m.rut + (m.tipo ? '  ·  ' + m.tipo : '') + (m.esp ? ' ' + m.esp : '')), colSpan: 5 },
-            { content: m.turnos.length + ' turno(s)', styles: { halign: 'center' } }, { content: hmh(m.min), styles: { halign: 'center' } }] });
+            { content: m.turnos.length + ' turno(s)', styles: { halign: 'center' } }, { content: hmh(m.min), styles: { halign: 'center' } }]
+            .concat(V ? [{ content: 'CTO', styles: { halign: 'right' } }, { content: peso(m.total), styles: { halign: 'right' } }] : []) });
           m.turnos.slice().sort(function (a, b) { return (aIso(a.fIni) + a.tIni).localeCompare(aIso(b.fIni) + b.tIni); }).forEach(function (f, i) {
             cuerpo.push([i + 1, L(f.fIni + (f.fFin && f.fFin !== f.fIni ? ' al ' + f.fFin : '')), L(areaDe(f)), L(f.tIni + ' - ' + f.tFin), L(f.rIni + ' - ' + f.rFin), L(f.informa || ''),
-              hmh(f.minReg)]);
+              hmh(f.minReg)].concat(V ? [f.valorHora ? peso(f.valorHora) : '-', f.valor ? peso(f.valor) : '-'] : []));
           });
         });
         doc.autoTable(Object.assign({}, estilo, {
           startY: y + 3, showHead: 'everyPage',
-          head: [['N°', 'Fecha', 'Cód. · unidad', 'Horario turno', 'Registrado ULM', 'Informa', 'Horas']],
+          head: [['N°', 'Fecha', 'Cód. · unidad', 'Horario turno', 'Registrado ULM', 'Informa', 'Horas'].concat(V ? ['Valor hora', 'Valor turno'] : [])],
           body: cuerpo.map(function (r) { return r.v || r; }),
-          foot: [[{ content: 'TOTAL ' + listaM.length + ' médico(s) · ' + turnos.length + ' turno(s)', colSpan: 6 }, { content: hmh(totMin), styles: { halign: 'center' } }]],
-          columnStyles: { 0: { cellWidth: 9, halign: 'center' }, 1: { cellWidth: 40 }, 2: { cellWidth: 76 }, 3: { cellWidth: 30, halign: 'center' }, 4: { cellWidth: 30, halign: 'center' }, 5: { cellWidth: 52 },
+          foot: [[{ content: 'TOTAL ' + listaM.length + ' médico(s) · ' + turnos.length + ' turno(s)', colSpan: 6 }, { content: hmh(totMin), styles: { halign: 'center' } }]
+            .concat(V ? [{ content: 'CTO', styles: { halign: 'right' } }, { content: peso(totVal), styles: { halign: 'right' } }] : [])],
+          columnStyles: V ? { 0: { cellWidth: 9, halign: 'center' }, 1: { cellWidth: 34 }, 2: { cellWidth: 62 }, 3: { cellWidth: 26, halign: 'center' }, 4: { cellWidth: 26, halign: 'center' }, 5: { cellWidth: 40 },
+            6: { cellWidth: 22, halign: 'center', fontStyle: 'bold' }, 7: { cellWidth: 24, halign: 'right' }, 8: { halign: 'right', fontStyle: 'bold' } }
+            : { 0: { cellWidth: 9, halign: 'center' }, 1: { cellWidth: 40 }, 2: { cellWidth: 76 }, 3: { cellWidth: 30, halign: 'center' }, 4: { cellWidth: 30, halign: 'center' }, 5: { cellWidth: 52 },
             6: { halign: 'center', fontStyle: 'bold' } },
           didParseCell: function (h) {
             if (h.section === 'body' && cuerpo[h.row.index].g) { h.cell.styles.fillColor = [220, 230, 242]; h.cell.styles.fontStyle = 'bold'; h.cell.styles.textColor = NAVY; if (h.column.index === 0) h.cell.styles.halign = 'left'; }
@@ -10199,9 +10278,10 @@
           doc.setPage(p); doc.setDrawColor.apply(doc, LINEA); doc.setLineWidth(0.2); doc.line(12, 200, W - 12, 200);
           doc.setFont('helvetica', 'normal'); doc.setFontSize(6.8); doc.setTextColor.apply(doc, MUT);
           doc.text(L('Elaborado por: ' + ((UGLM.usuario && UGLM.usuario.nombre) || '')), 12, 204);
+          if (V) doc.text(L('Valor por médico y unidad = valor del CTO (los minutos de varios turnos se suman y completan horas); puede diferir de la suma turno a turno.'), W / 2, 204, { align: 'center' });
           doc.text('Página ' + p + ' de ' + n, W - 12, 204, { align: 'right' });
         }
-        doc.save('Informe_Conformidad_Cubierta_Turnos_' + d.mes + (st.ctEsp ? '_' + ctFiltroTxt().replace(/[^A-Za-z0-9]+/g, '_') : '') + '.pdf');
+        doc.save('Informe_Conformidad_' + (V ? 'Valores_' : '') + 'Cubierta_Turnos_' + d.mes + (st.ctEsp ? '_' + ctFiltroTxt().replace(/[^A-Za-z0-9]+/g, '_') : '') + '.pdf');
         st.gOcupado = false; UGLM.cerrarCargando();
       }).catch(function (e) { st.gOcupado = false; UGLM.cerrarCargando(); UGLM.error(e); });
     }
@@ -13875,10 +13955,27 @@
       const u = st.r.unidades.slice().sort(function (a, b) { return a.nombre.localeCompare(b.nombre); });
       Swal.fire({ title: '🔑 Claves de unidades', width: 640, showConfirmButton: false, showCloseButton: true,
         html: '<p style="font-size:13px;color:#64748B;text-align:left;margin-bottom:8px">Cada unidad tiene una clave (provisoria <b>1234</b>). Si una unidad olvidó la suya, restablézcala: volverá a 1234 y al entrar se le pedirá definir una nueva.</p>' +
+          (st.r.maestro ? '<div style="text-align:left;background:#FDF2F8;border:1px solid #F9A8D4;border-left:5px solid #7A1F3D;border-radius:8px;padding:8px 10px;margin-bottom:10px;font-size:12.5px">' +
+            '<b style="color:#7A1F3D">👑 Perfil maestro UGLM</b> · entra a Control y Planificación Médica con su propia clave y ve todas las unidades tal como ellas las ven. Clave: <b>' + esc(st.r.maestro.clave === 'Personalizada' ? 'definida' : 'sin definir') + '</b>' +
+            ' <button style="border:1px solid #7A1F3D;color:#7A1F3D;background:#fff;border-radius:6px;padding:3px 8px;cursor:pointer;font-size:12px;margin-left:6px" onclick="ProgExt.claveMaestro()">' + (st.r.maestro.clave === 'Personalizada' ? 'Cambiar clave UGLM' : 'Definir clave UGLM') + '</button>' +
+            (st.r.urlPortal ? '<div style="margin-top:6px;color:#64748B">Portal de Unidades: <a href="' + esc(st.r.urlPortal) + '" target="_blank" rel="noopener">' + esc(st.r.urlPortal) + '</a></div>' : '') + '</div>' : '') +
           '<div style="max-height:55vh;overflow:auto;text-align:left"><table style="width:100%;font-size:12.5px;border-collapse:collapse">' + u.map(function (x) {
             return '<tr style="border-bottom:1px solid #F1F5F9"><td style="padding:5px">' + esc(x.nombre) + ' <small style="color:#94A3B8">' + x.codigo + '</small></td><td style="color:#64748B">' + esc(x.clave) + '</td>' +
               '<td style="text-align:right"><button style="border:1px solid #CBD5E1;background:#fff;border-radius:6px;padding:3px 8px;cursor:pointer;font-size:12px" onclick="ProgExt.restablecer(\'' + x.codigo + '\')">Restablecer</button></td></tr>';
           }).join('') + '</table></div>' });
+    }
+    /** Clave del perfil maestro del portal (UGLM): sin clave provisoria, mínimo 8 caracteres. */
+    function claveMaestro() {
+      Swal.fire({ title: '👑 Clave del perfil maestro UGLM',
+        html: '<p style="font-size:13px;color:#64748B;text-align:left">En Control y Planificación Médica elija <b>«UGLM · Perfil maestro»</b> e ingrese esta clave (mínimo 8 caracteres). Podrá ver cada unidad tal como ella la ve.</p>' +
+          '<input id="pxCm1" type="password" class="swal2-input" placeholder="Nueva clave UGLM"><input id="pxCm2" type="password" class="swal2-input" placeholder="Repita la clave">',
+        showCancelButton: true, confirmButtonText: 'Guardar clave', cancelButtonText: 'Cancelar', confirmButtonColor: '#7A1F3D',
+        preConfirm: function () {
+          const a = document.getElementById('pxCm1').value, b = document.getElementById('pxCm2').value;
+          if (a !== b) { Swal.showValidationMessage('Las claves no coinciden.'); return false; }
+          return UGLM.api('ext.claveMaestro', { clave: a }).catch(function (e) { Swal.showValidationMessage(e.message); return false; });
+        }
+      }).then(function (r) { if (r.isConfirmed && r.value) { UGLM.toast(r.value.mensaje); cargar(); } });
     }
     function restablecer(codigo) {
       const n = st.r.unidades.find(function (x) { return x.codigo === codigo; });
@@ -13994,7 +14091,7 @@
 
     return { pdfUnidad: pdfUnidad, nomen: nomen, nomenCerrar: nomenCerrar, nomenFiltrar: nomenFiltrar, nomenEditar: nomenEditar, nomenCancelar: nomenCancelar, nomenGuardar: nomenGuardar, nomenEliminar: nomenEliminar,
       editar: editar, cancelarEd: cancelarEd, guardarEd: guardarEd, abrir: abrir, obs: obs, linea: linea, quitar: quitar, repetir: repetir,
-      mover: mover, filtro: filtro, grupo: grupo, buscar: buscar, ver: ver, claves: claves, restablecer: restablecer, exportar: exportar, exportarUnidad: exportarUnidad };
+      mover: mover, filtro: filtro, grupo: grupo, buscar: buscar, ver: ver, claves: claves, claveMaestro: claveMaestro, restablecer: restablecer, exportar: exportar, exportarUnidad: exportarUnidad };
   })();
 </script></section>
         <section id="vista-14" class="vista hidden"><!-- MÓDULO 14 · PLANNER · pizarra negra por administrador/analista (vectores guardados en la hoja Planner) -->
@@ -18352,7 +18449,9 @@
         $('appView').classList.add('hidden');
         $('portalView').classList.add('hidden');
         $('loginView').classList.remove('hidden');
-        if (mensaje) mostrarAviso('loginAviso', 'err', mensaje); else $('loginAviso').classList.add('hidden');
+        // el aviso va en el cuadro visible (en el portal, el de unidades)
+        const av = $('cardUglm').classList.contains('hidden') ? 'loginUnidadAviso' : 'loginAviso';
+        if (mensaje) mostrarAviso(av, 'err', mensaje); else $(av).classList.add('hidden');
       }
 
       function logout() {
@@ -18389,12 +18488,12 @@
       }
 
       /* ---------- Acceso de unidades (Departamento CR · Servicio · Unidad) ---------- */
-      const COLOR_NODO = { subdireccion: '#10294A', cr: '#92D050', servicio: '#F0935C', unidad: '#FFC000' };
+      const COLOR_NODO = { subdireccion: '#10294A', cr: '#92D050', servicio: '#F0935C', unidad: '#FFC000', maestro: '#7A1F3D' };
       const un = { nodos: [], abiertos: {}, sel: '' };
       function cargarUnidades() {
         UGLM.api('ext.nodos').then(function (n) {
           un.nodos = n || [];
-          const raiz = un.nodos.find(function (x) { return !x.padre; });
+          const raiz = un.nodos.find(function (x) { return !x.padre && x.tipo !== 'maestro'; });
           if (raiz) un.abiertos[raiz.codigo] = true;
           dibujarUnidades();
         }).catch(function () {});
@@ -18457,10 +18556,24 @@
         if (d && !d.classList.contains('hidden') && !e.target.closest('#unidadDrop') && !e.target.closest('#unidadSel')) { d.classList.add('hidden'); $('unidadSel').classList.remove('abierto'); }
       });
 
+      /** Inicio de sesión según el proyecto: el portal solo muestra el acceso de unidades; UGLM, con el portal publicado, solo el suyo. */
+      function aplicarModo() {
+        const M = window.UGLM_MODO || { modo: 'uglm' };
+        if (M.modo === 'portal') {
+          $('cardUglm').classList.add('hidden'); $('cardPortalLink').classList.add('hidden'); $('cardUnidad').classList.remove('hidden');
+          $('unidadSub').textContent = 'Control y Planificación Médica · programación mensual de turnos';
+          document.title = 'Control y Planificación Médica';
+        } else if (M.urlPortal) {
+          $('cardUnidad').classList.add('hidden'); $('cardPortalLink').classList.add('hidden');   // el acceso de unidades vive solo en Control y Planificación Médica
+          $('lnkPortal').href = M.urlPortal;
+        }
+      }
+
       document.addEventListener('DOMContentLoaded', function () {
+        aplicarModo();
         renderMenu();
         initBuscador();
-        cargarUnidades();
+        if (!$('cardUnidad').classList.contains('hidden')) cargarUnidades();
         // App instalable (carpeta «UGLM App»): avisa a la ventana de la app que la plataforma ya abrió
         try { window.top.postMessage({ uglm: 'listo' }, '*'); } catch (e) {}
         // Reanudar sesión si la página se recargó con un token vigente
