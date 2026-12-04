@@ -13,7 +13,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="UGLM">
   <!-- versión web: dirección de la API de Apps Script -->
-  <script src="config.js?v=202612041246"></script>
+  <script src="config.js?v=202612041254"></script>
   <title>Unidad de Gestión Ley Médica</title>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
   <!-- Librerías compartidas por todos los módulos (se cargan una sola vez aquí) -->
@@ -51,7 +51,8 @@
         if (!b) { b = document.createElement('div'); b.id = 'uglmCarga'; b.setAttribute('aria-hidden', 'true'); document.body.appendChild(b); }
         b.classList.toggle('on', enCurso > 0);
       }
-      function apiWeb(accion, args) {
+      function apiWeb(accion, args, intento) {
+        intento = intento || 0;
         barraCarga(1);
         const ctrl = window.AbortController ? new AbortController() : null;
         const t = setTimeout(function () { if (ctrl) ctrl.abort(); }, 330000);   // Apps Script corta a los 6 min
@@ -62,7 +63,7 @@
             return res.text();
           })
           .then(function (txt) {
-            let r; try { r = JSON.parse(txt); } catch (e) { throw new Error(/<html/i.test(txt) ? 'La API no respondió JSON: revise que la implementación «API» esté publicada con acceso «Cualquier persona».' : 'Respuesta no válida del servidor.'); }
+            let r; try { r = JSON.parse(txt); } catch (e) { throw new Error(TRANSITORIO.test(txt) ? 'TRANSITORIO' : /<html/i.test(txt) ? 'La API no respondió JSON: revise que la implementación «API» esté publicada con acceso «Cualquier persona».' : 'Respuesta no válida del servidor.'); }
             if (r && r.ok) return r.data;
             if (r && r.sesionExpirada && accion !== 'auth.sesion') App.sesionExpirada(r.error);
             throw new Error((r && r.error) || 'Respuesta vacía del servidor.');
@@ -71,10 +72,20 @@
             if (e instanceof Error && /servidor|API|Respuesta/.test(e.message)) throw e;
             throw new Error(navigator.onLine === false ? 'Sin conexión a internet.' : 'Error de comunicación con el servidor: ' + (e && e.message || e));
           })
-          .finally(function () { clearTimeout(t); barraCarga(-1); });
+          .finally(function () { clearTimeout(t); barraCarga(-1); })
+          .catch(function (e) {
+            if (!e || e.message !== 'TRANSITORIO') throw e;
+            if (intento >= 3) throw new Error('Google no respondió a tiempo (DEADLINE_EXCEEDED). Intente de nuevo en unos segundos.');
+            return new Promise(function (ok) { setTimeout(ok, 800 * Math.pow(2, intento) + Math.floor(Math.random() * 400)); })
+              .then(function () { return apiWeb(accion, args, intento + 1); });
+          });
       }
-      function api(accion, args) {
+      // Fallas momentáneas de Google ANTES de ejecutar el código (p. ej. «error en el servidor al leer desde el almacenamiento ·
+      // DEADLINE_EXCEEDED»): la acción no alcanzó a ejecutarse, así que se reintenta sola (hasta 3 veces) sin riesgo de duplicar.
+      const TRANSITORIO = /DEADLINE_EXCEEDED|leer desde el almacenamiento|reading from storage|Service Unavailable|Se produjo un error en el servidor/i;
+      function api(accion, args, intento) {
         if (WEB) return apiWeb(accion, args);
+        intento = intento || 0;
         return new Promise(function (resolve, reject) {
           google.script.run
             .withSuccessHandler(function (r) {
@@ -82,7 +93,14 @@
               if (r && r.sesionExpirada && accion !== 'auth.sesion') App.sesionExpirada(r.error);
               reject(new Error((r && r.error) || 'Respuesta vacía del servidor.'));
             })
-            .withFailureHandler(function (e) { reject(new Error('Error de comunicación: ' + (e && e.message || e))); })
+            .withFailureHandler(function (e) {
+              const m = String(e && e.message || e);
+              if (intento < 3 && TRANSITORIO.test(m)) {
+                setTimeout(function () { api(accion, args, intento + 1).then(resolve, reject); }, 800 * Math.pow(2, intento) + Math.floor(Math.random() * 400));
+                return;
+              }
+              reject(new Error('Error de comunicación: ' + m));
+            })
             .api(token, accion, args || {});
         });
       }
@@ -304,9 +322,9 @@
       .tb-mega { grid-template-columns: 1fr; left: 12px !important; }
     }
   </style>
-  <link rel="stylesheet" href="mobile.css?v=202612041246">
-  <script src="mobile.js?v=202612041246"></script>
-  <script src="instalar.js?v=202612041246"></script>
+  <link rel="stylesheet" href="mobile.css?v=202612041254">
+  <script src="mobile.js?v=202612041254"></script>
+  <script src="instalar.js?v=202612041254"></script>
 </head>
 <body>
   <!-- Proyecto en que corre este código: «uglm» (Unidad Gestión Ley Médica) o «portal» (Portal de Unidades) -->
